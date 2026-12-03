@@ -1,0 +1,575 @@
+{
+  "config": {
+    "fd": "FD001",
+    "rul_cap": 125,
+    "win": 30,
+    "roll_windows": [
+      5,
+      10,
+      20
+    ],
+    "warn_horizon": 30,
+    "epochs": 60,
+    "patience": 10,
+    "batch": 256,
+    "lr": 0.002,
+    "n_folds": 4,
+    "cuts_per_engine": 5,
+    "noise_seeds": 3
+  },
+  "data": {
+    "train_rows": 20631,
+    "test_rows": 13096,
+    "life_min": 128,
+    "life_median": 199.0,
+    "life_max": 362
+  },
+  "channels": {
+    "dropped": [
+      "os1",
+      "os2",
+      "os3",
+      "s1",
+      "s5",
+      "s6",
+      "s10",
+      "s16",
+      "s18",
+      "s19"
+    ],
+    "kept": [
+      "s2",
+      "s3",
+      "s4",
+      "s7",
+      "s8",
+      "s9",
+      "s11",
+      "s12",
+      "s13",
+      "s14",
+      "s15",
+      "s17",
+      "s20",
+      "s21"
+    ]
+  },
+  "leakage_demo": {
+    "rolling-origin, engine-grouped": {
+      "RMSE_all": 15.709,
+      "RMSE_trunc": 15.605,
+      "Score_trunc_mean": 4.626
+    },
+    "shuffled row-level 5-fold (leaky)": {
+      "RMSE_all": 8.11,
+      "RMSE_trunc": 8.646,
+      "Score_trunc_mean": 1.164
+    }
+  },
+  "cv": {
+    "RandomForest": {
+      "RMSE_all": 16.277,
+      "RMSE_trunc": 15.685,
+      "Score_trunc_mean": 5.171,
+      "late_frac": 0.38,
+      "RMSE_trunc_std": 5.909
+    },
+    "LightGBM": {
+      "RMSE_all": 15.709,
+      "RMSE_trunc": 15.605,
+      "Score_trunc_mean": 4.626,
+      "late_frac": 0.39,
+      "RMSE_trunc_std": 5.125
+    },
+    "LSTM-Attn": {
+      "RMSE_all": 16.774,
+      "RMSE_trunc": 16.406,
+      "Score_trunc_mean": 10.709,
+      "late_frac": 0.363,
+      "RMSE_trunc_std": 6.088
+    },
+    "GRU": {
+      "RMSE_all": 13.856,
+      "RMSE_trunc": 13.566,
+      "Score_trunc_mean": 4.221,
+      "late_frac": 0.373,
+      "RMSE_trunc_std": 3.753
+    },
+    "TCN": {
+      "RMSE_all": 16.27,
+      "RMSE_trunc": 15.939,
+      "Score_trunc_mean": 5.788,
+      "late_frac": 0.413,
+      "RMSE_trunc_std": 3.888
+    }
+  },
+  "test": {
+    "RandomForest": {
+      "RMSE": 16.087,
+      "Score": 398.282,
+      "MAE": 11.986,
+      "late_frac": 0.57,
+      "RMSE_vs_capped": 14.926,
+      "Score_vs_capped": 363.161,
+      "fit_s": 9.956
+    },
+    "LightGBM": {
+      "RMSE": 15.268,
+      "Score": 353.331,
+      "MAE": 11.465,
+      "late_frac": 0.55,
+      "RMSE_vs_capped": 13.972,
+      "Score_vs_capped": 314.01,
+      "fit_s": 3.342
+    },
+    "LSTM-Attn": {
+      "RMSE": 15.644,
+      "Score": 506.725,
+      "MAE": 11.2,
+      "late_frac": 0.52,
+      "RMSE_vs_capped": 14.615,
+      "Score_vs_capped": 477.793,
+      "fit_s": 95.091
+    },
+    "GRU": {
+      "RMSE": 14.835,
+      "Score": 405.033,
+      "MAE": 11.074,
+      "late_frac": 0.64,
+      "RMSE_vs_capped": 13.58,
+      "Score_vs_capped": 371.13,
+      "fit_s": 124.478
+    },
+    "TCN": {
+      "RMSE": 16.644,
+      "Score": 495.738,
+      "MAE": 12.634,
+      "late_frac": 0.55,
+      "RMSE_vs_capped": 15.417,
+      "Score_vs_capped": 454.474,
+      "fit_s": 81.662
+    },
+    "LSTM-Attn (asym. loss)": {
+      "RMSE": 15.73,
+      "Score": 432.409,
+      "MAE": 11.429,
+      "late_frac": 0.46,
+      "RMSE_vs_capped": 14.347,
+      "Score_vs_capped": 389.22,
+      "fit_s": 111.635
+    },
+    "LSTM-Attn (noise-aug.)": {
+      "RMSE": 16.297,
+      "Score": 585.251,
+      "MAE": 12.097,
+      "late_frac": 0.66,
+      "RMSE_vs_capped": 15.466,
+      "Score_vs_capped": 561.628,
+      "fit_s": 118.473
+    }
+  },
+  "best": {
+    "seq": "GRU",
+    "tab": "LightGBM"
+  },
+  "early_warning": {
+    "LightGBM classifier (sup.)": {
+      "ROC_AUC": 0.997,
+      "precision": 0.861,
+      "recall": 0.765,
+      "F1": 0.81,
+      "false_alarm_rate_healthy": 0.0,
+      "engines_warned": "20/25",
+      "median_lead_cycles": 27.0
+    },
+    "LSTM-Attn RUL<=30 (sup.)": {
+      "ROC_AUC": 0.996,
+      "precision": 0.781,
+      "recall": 0.825,
+      "F1": 0.802,
+      "false_alarm_rate_healthy": 0.0,
+      "engines_warned": "22/25",
+      "median_lead_cycles": 29.0
+    },
+    "Autoencoder (unsup.)": {
+      "ROC_AUC": 0.984,
+      "precision": 0.535,
+      "recall": 0.789,
+      "F1": 0.637,
+      "false_alarm_rate_healthy": 0.0,
+      "engines_warned": "21/25",
+      "median_lead_cycles": 34.0
+    },
+    "Isolation Forest (unsup.)": {
+      "ROC_AUC": 0.973,
+      "precision": 0.5,
+      "recall": 0.259,
+      "F1": 0.341,
+      "false_alarm_rate_healthy": 0.011,
+      "engines_warned": "11/25",
+      "median_lead_cycles": 19.0
+    }
+  },
+  "ae_threshold": 0.3251530172284121,
+  "latent_silhouette": {
+    "LSTM latent / UMAP": -0.029301989823579788,
+    "LSTM latent / t-SNE": -0.13020621240139008,
+    "AE bottleneck / UMAP": 0.0025420943275094032
+  },
+  "latent_knn_acc": {
+    "LSTM latent / UMAP": 0.7234999999999999,
+    "LSTM latent / t-SNE": 0.7195,
+    "AE bottleneck / UMAP": 0.62475
+  },
+  "latent_majority_baseline": 0.60175,
+  "fault_mode_clustering": {
+    "silhouette_by_k": {
+      "FD001": {
+        "2": 0.43,
+        "3": 0.378,
+        "4": 0.332,
+        "5": 0.39
+      },
+      "FD003": {
+        "2": 0.626,
+        "3": 0.658,
+        "4": 0.582,
+        "5": 0.484
+      }
+    },
+    "fd003_cluster_sizes": [
+      44,
+      56
+    ]
+  },
+  "fd003_cluster_signature": {
+    "cluster 0 (n=44)": {
+      "T24 (s2)": 2.05,
+      "T30 (s3)": 2.51,
+      "T50 (s4)": 2.49,
+      "P15 (s6)": -0.18,
+      "P30 (s7)": 3.49,
+      "Nf (s8)": 3.06,
+      "Nc (s9)": 2.98,
+      "epr (s10)": 3.37,
+      "Ps30 (s11)": 2.82,
+      "phi (s12)": 3.54,
+      "NRf (s13)": 3.07,
+      "NRc (s14)": 2.83,
+      "htBleed (s17)": 2.57,
+      "W31 (s20)": 1.94,
+      "W32 (s21)": 1.98
+    },
+    "cluster 1 (n=56)": {
+      "T24 (s2)": 2.07,
+      "T30 (s3)": 1.81,
+      "T50 (s4)": 2.25,
+      "P15 (s6)": 0.02,
+      "P30 (s7)": -0.6,
+      "Nf (s8)": 0.94,
+      "Nc (s9)": 1.41,
+      "epr (s10)": -0.0,
+      "Ps30 (s11)": 2.2,
+      "phi (s12)": -0.54,
+      "NRf (s13)": 0.95,
+      "NRc (s14)": 1.12,
+      "htBleed (s17)": 1.92,
+      "W31 (s20)": -1.64,
+      "W32 (s21)": -1.58
+    }
+  },
+  "stress": {
+    "missing (ffill)|GRU|0.0": 14.83,
+    "missing (ffill)|GRU|0.05": 14.87,
+    "missing (ffill)|GRU|0.1": 14.66,
+    "missing (ffill)|GRU|0.2": 14.9,
+    "missing (ffill)|GRU|0.3": 15.95,
+    "missing (ffill)|GRU|0.5": 17.29,
+    "missing (ffill)|LSTM-Attn|0.0": 15.64,
+    "missing (ffill)|LSTM-Attn|0.05": 15.85,
+    "missing (ffill)|LSTM-Attn|0.1": 15.8,
+    "missing (ffill)|LSTM-Attn|0.2": 16.27,
+    "missing (ffill)|LSTM-Attn|0.3": 17.07,
+    "missing (ffill)|LSTM-Attn|0.5": 18.07,
+    "missing (ffill)|LSTM-Attn (noise-aug.)|0.0": 16.3,
+    "missing (ffill)|LSTM-Attn (noise-aug.)|0.05": 16.44,
+    "missing (ffill)|LSTM-Attn (noise-aug.)|0.1": 16.36,
+    "missing (ffill)|LSTM-Attn (noise-aug.)|0.2": 16.54,
+    "missing (ffill)|LSTM-Attn (noise-aug.)|0.3": 17.12,
+    "missing (ffill)|LSTM-Attn (noise-aug.)|0.5": 18.15,
+    "missing (ffill)|LightGBM|0.0": 15.27,
+    "missing (ffill)|LightGBM|0.05": 15.62,
+    "missing (ffill)|LightGBM|0.1": 15.74,
+    "missing (ffill)|LightGBM|0.2": 16.32,
+    "missing (ffill)|LightGBM|0.3": 16.56,
+    "missing (ffill)|LightGBM|0.5": 17.37,
+    "missing (mean)|GRU|0.0": 14.83,
+    "missing (mean)|GRU|0.05": 15.41,
+    "missing (mean)|GRU|0.1": 15.93,
+    "missing (mean)|GRU|0.2": 17.48,
+    "missing (mean)|GRU|0.3": 20.24,
+    "missing (mean)|GRU|0.5": 28.59,
+    "missing (mean)|LSTM-Attn|0.0": 15.64,
+    "missing (mean)|LSTM-Attn|0.05": 15.93,
+    "missing (mean)|LSTM-Attn|0.1": 16.18,
+    "missing (mean)|LSTM-Attn|0.2": 17.14,
+    "missing (mean)|LSTM-Attn|0.3": 19.08,
+    "missing (mean)|LSTM-Attn|0.5": 24.76,
+    "missing (mean)|LSTM-Attn (noise-aug.)|0.0": 16.3,
+    "missing (mean)|LSTM-Attn (noise-aug.)|0.05": 16.64,
+    "missing (mean)|LSTM-Attn (noise-aug.)|0.1": 17.13,
+    "missing (mean)|LSTM-Attn (noise-aug.)|0.2": 18.34,
+    "missing (mean)|LSTM-Attn (noise-aug.)|0.3": 20.44,
+    "missing (mean)|LSTM-Attn (noise-aug.)|0.5": 26.22,
+    "missing (mean)|LightGBM|0.0": 15.27,
+    "missing (mean)|LightGBM|0.05": 16.11,
+    "missing (mean)|LightGBM|0.1": 16.53,
+    "missing (mean)|LightGBM|0.2": 17.4,
+    "missing (mean)|LightGBM|0.3": 19.15,
+    "missing (mean)|LightGBM|0.5": 24.34,
+    "noise|GRU|0.0": 14.83,
+    "noise|GRU|0.1": 14.83,
+    "noise|GRU|0.25": 15.22,
+    "noise|GRU|0.5": 17.05,
+    "noise|GRU|0.75": 20.22,
+    "noise|GRU|1.0": 23.9,
+    "noise|LSTM-Attn|0.0": 15.64,
+    "noise|LSTM-Attn|0.1": 15.54,
+    "noise|LSTM-Attn|0.25": 15.77,
+    "noise|LSTM-Attn|0.5": 16.96,
+    "noise|LSTM-Attn|0.75": 18.67,
+    "noise|LSTM-Attn|1.0": 20.57,
+    "noise|LSTM-Attn (noise-aug.)|0.0": 16.3,
+    "noise|LSTM-Attn (noise-aug.)|0.1": 16.26,
+    "noise|LSTM-Attn (noise-aug.)|0.25": 16.36,
+    "noise|LSTM-Attn (noise-aug.)|0.5": 16.84,
+    "noise|LSTM-Attn (noise-aug.)|0.75": 17.51,
+    "noise|LSTM-Attn (noise-aug.)|1.0": 18.24,
+    "noise|LightGBM|0.0": 15.27,
+    "noise|LightGBM|0.1": 16.04,
+    "noise|LightGBM|0.25": 17.81,
+    "noise|LightGBM|0.5": 20.37,
+    "noise|LightGBM|0.75": 21.73,
+    "noise|LightGBM|1.0": 22.7
+  },
+  "dead_sensor": {
+    "LSTM-Attn": {
+      "BPR (s15)": 0.77,
+      "NRc (s14)": 0.9,
+      "NRf (s13)": 2.79,
+      "Nc (s9)": 1.54,
+      "Nf (s8)": 0.29,
+      "P30 (s7)": 0.14,
+      "Ps30 (s11)": 0.52,
+      "T24 (s2)": 1.38,
+      "T30 (s3)": 0.22,
+      "T50 (s4)": 0.87,
+      "W31 (s20)": 0.13,
+      "W32 (s21)": 0.31,
+      "htBleed (s17)": 0.03,
+      "phi (s12)": 0.87
+    },
+    "LSTM-Attn (noise-aug.)": {
+      "BPR (s15)": 0.73,
+      "NRc (s14)": 0.21,
+      "NRf (s13)": 1.87,
+      "Nc (s9)": 0.42,
+      "Nf (s8)": 0.61,
+      "P30 (s7)": 0.5,
+      "Ps30 (s11)": 0.88,
+      "T24 (s2)": 1.1,
+      "T30 (s3)": 0.18,
+      "T50 (s4)": 1.13,
+      "W31 (s20)": 0.12,
+      "W32 (s21)": 0.1,
+      "htBleed (s17)": -0.17,
+      "phi (s12)": 1.1
+    },
+    "LightGBM": {
+      "BPR (s15)": 1.24,
+      "NRc (s14)": 1.86,
+      "NRf (s13)": 0.92,
+      "Nc (s9)": 1.66,
+      "Nf (s8)": 0.64,
+      "P30 (s7)": 0.45,
+      "Ps30 (s11)": 1.45,
+      "T24 (s2)": 0.74,
+      "T30 (s3)": -0.02,
+      "T50 (s4)": 2.13,
+      "W31 (s20)": 0.1,
+      "W32 (s21)": 0.36,
+      "htBleed (s17)": 0.12,
+      "phi (s12)": 0.41
+    }
+  },
+  "ig": {
+    "baseline_pred": 117.27561950683594,
+    "completeness_median_err": 0.004268169403076172,
+    "completeness_max_err": 0.36479949951171875
+  },
+  "ig_fleet_share_pct": {
+    "Ps30 (s11)": 19.0,
+    "NRf (s13)": 15.1,
+    "T24 (s2)": 14.5,
+    "htBleed (s17)": 7.7,
+    "Nc (s9)": 7.6,
+    "T50 (s4)": 7.1,
+    "W31 (s20)": 6.1,
+    "P30 (s7)": 5.9,
+    "T30 (s3)": 4.2,
+    "W32 (s21)": 4.0,
+    "Nf (s8)": 3.5,
+    "NRc (s14)": 2.8,
+    "BPR (s15)": 1.5,
+    "phi (s12)": 0.9
+  },
+  "n_alerts": 25,
+  "ig_vs_shap_spearman": 0.389010989010989,
+  "profile": {
+    "unit": 49,
+    "observed_cycles": 303,
+    "true_rul_last": 21,
+    "pred_rul_last": 14.62356185913086,
+    "failure_cycle": 324,
+    "onset_cycle": 210,
+    "onset_true_rul": 114,
+    "detect_cycle": 299,
+    "detect_true_rul": 25,
+    "alert_cycle": 295,
+    "alert_true_rul": 29,
+    "top_sensors": [
+      "Ps30 (s11)",
+      "NRf (s13)",
+      "T24 (s2)"
+    ]
+  },
+  "playbook": {
+    "safety_margin": 25.22917709350585,
+    "counts": {
+      "P1 - ground & inspect now": 28,
+      "P3 - watch-list / pre-order parts": 8,
+      "P2 - inspect within 10 cycles": 7
+    },
+    "component_counts": {
+      "HPC / core": 40,
+      "Fan": 2,
+      "LPC": 1
+    },
+    "unsafe_conservative_estimates": 0,
+    "p1_p2_true_rul_max": 85,
+    "rows_top10": [
+      {
+        "engine": 24,
+        "pred_RUL": 22.9,
+        "conservative_RUL": 0.0,
+        "true_RUL": 20,
+        "priority": "P1 - ground & inspect now",
+        "top_sensors (IG share)": "Nc \u2191 34%, NRc \u2191 18%, W31 \u2193 11%",
+        "inspect": "HPC / core",
+        "component_share_%": 65
+      },
+      {
+        "engine": 31,
+        "pred_RUL": 7.0,
+        "conservative_RUL": 0.0,
+        "true_RUL": 8,
+        "priority": "P1 - ground & inspect now",
+        "top_sensors (IG share)": "T24 \u2191 23%, Ps30 \u2191 20%, NRf \u2191 14%",
+        "inspect": "HPC / core",
+        "component_share_%": 44
+      },
+      {
+        "engine": 20,
+        "pred_RUL": 11.7,
+        "conservative_RUL": 0.0,
+        "true_RUL": 16,
+        "priority": "P1 - ground & inspect now",
+        "top_sensors (IG share)": "Ps30 \u2191 24%, T24 \u2191 22%, NRf \u2191 19%",
+        "inspect": "HPC / core",
+        "component_share_%": 36
+      },
+      {
+        "engine": 41,
+        "pred_RUL": 17.2,
+        "conservative_RUL": 0.0,
+        "true_RUL": 18,
+        "priority": "P1 - ground & inspect now",
+        "top_sensors (IG share)": "Ps30 \u2191 20%, P30 \u2193 15%, W32 \u2193 15%",
+        "inspect": "HPC / core",
+        "component_share_%": 36
+      },
+      {
+        "engine": 37,
+        "pred_RUL": 20.3,
+        "conservative_RUL": 0.0,
+        "true_RUL": 21,
+        "priority": "P1 - ground & inspect now",
+        "top_sensors (IG share)": "Ps30 \u2191 18%, NRf \u2191 13%, Nf \u2191 13%",
+        "inspect": "Fan",
+        "component_share_%": 30
+      },
+      {
+        "engine": 36,
+        "pred_RUL": 16.0,
+        "conservative_RUL": 0.0,
+        "true_RUL": 19,
+        "priority": "P1 - ground & inspect now",
+        "top_sensors (IG share)": "T24 \u2191 26%, NRf \u2191 21%, Ps30 \u2191 19%",
+        "inspect": "HPC / core",
+        "component_share_%": 34
+      },
+      {
+        "engine": 35,
+        "pred_RUL": 5.2,
+        "conservative_RUL": 0.0,
+        "true_RUL": 11,
+        "priority": "P1 - ground & inspect now",
+        "top_sensors (IG share)": "T24 \u2191 26%, Ps30 \u2191 18%, NRf \u2191 15%",
+        "inspect": "HPC / core",
+        "component_share_%": 42
+      },
+      {
+        "engine": 34,
+        "pred_RUL": 5.4,
+        "conservative_RUL": 0.0,
+        "true_RUL": 7,
+        "priority": "P1 - ground & inspect now",
+        "top_sensors (IG share)": "Ps30 \u2191 26%, NRf \u2191 17%, htBleed \u2191 12%",
+        "inspect": "HPC / core",
+        "component_share_%": 35
+      },
+      {
+        "engine": 61,
+        "pred_RUL": 18.2,
+        "conservative_RUL": 0.0,
+        "true_RUL": 21,
+        "priority": "P1 - ground & inspect now",
+        "top_sensors (IG share)": "Ps30 \u2191 18%, NRf \u2191 16%, P30 \u2193 12%",
+        "inspect": "HPC / core",
+        "component_share_%": 33
+      },
+      {
+        "engine": 64,
+        "pred_RUL": 23.9,
+        "conservative_RUL": 0.0,
+        "true_RUL": 28,
+        "priority": "P1 - ground & inspect now",
+        "top_sensors (IG share)": "Ps30 \u2191 19%, NRf \u2191 19%, T24 \u2191 15%",
+        "inspect": "HPC / core",
+        "component_share_%": 32
+      }
+    ],
+    "truly_critical": 25,
+    "missed_critical": [],
+    "false_p1p2": [
+      3,
+      17,
+      32,
+      38,
+      46,
+      62,
+      93
+    ]
+  },
+  "runtime_min": 30.7
+}

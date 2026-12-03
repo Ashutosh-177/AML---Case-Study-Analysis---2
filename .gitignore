@@ -1,0 +1,10 @@
+# IDE / tool folders
+.codeartsdoer/
+.security/
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/

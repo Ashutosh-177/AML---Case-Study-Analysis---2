@@ -1,0 +1,265 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>Predictive Maintenance Report</title><style>
+@page { size: A4; margin: 13mm 13mm 12mm 13mm; }
+body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.1pt; line-height: 1.33; color: #1a1a1a; }
+h1 { font-size: 15pt; margin: 0 0 2px 0; }
+h2 { font-size: 11pt; margin: 9px 0 3px 0; border-bottom: 1.5px solid #1f77b4; padding-bottom: 1px; color: #0b3d66; }
+h3 { font-size: 9.6pt; margin: 6px 0 2px 0; color: #0b3d66; }
+p { margin: 3px 0; }
+ul, ol { margin: 2px 0 3px 0; padding-left: 17px; }
+li { margin: 1px 0; }
+table { border-collapse: collapse; margin: 4px 0; font-size: 8.2pt; width: 100%; }
+th, td { border: 1px solid #c8c8c8; padding: 1.5px 5px; text-align: left; }
+th { background: #eef3f8; }
+img { display: block; margin: 4px auto; max-width: 100%; }
+img.half { display: inline-block; width: 49.3%; margin: 2px 0; }
+.sub { color: #555; font-size: 8.6pt; margin-bottom: 5px; }
+.cap { color: #555; font-size: 8pt; text-align: center; margin: 0 0 5px 0; }
+.pb { page-break-before: always; }
+code { font-size: 8.2pt; background: #f3f3f3; padding: 0 2px; }
+</style></head><body><h1>Predictive Maintenance &amp; Anomaly Diagnosis on Turbofan IoT Telemetry</h1>
+<p class="sub"><b>Ashutosh Kumar Singh (92301733016)</b> · Advance Machine Learning · Case Study Analysis 2<br>NASA C-MAPSS FD001 (100 run-to-failure training engines, 100 truncated test engines, HPC degradation; FD003 used for fault-mode clustering) · code: <code>predictive_maintenance.ipynb</code> (runs end-to-end in ≈36 min on CPU) · all numbers below are produced by that notebook (<code>results/metrics.json</code>).</p>
+
+<h2>1. Executive summary</h2>
+<ul>
+<li><strong>Accuracy.</strong> The best model, a GRU on 30-cycle sensor windows, reaches <strong>RMSE 13.6 ± 3.8 cycles</strong> in leakage-free rolling-origin CV and <strong>14.8</strong> on the official test set. On the asymmetric NASA score, which punishes late predictions, LightGBM is the safest model on the test set (<strong>353</strong> vs 405 for the GRU). Training the LSTM with a 3× penalty on late errors cut its score by 15 % (507 → 432) at no cost in RMSE.</li>
+<li><strong>Early warning.</strong> Every one of the 25 test engines that are truly within 30 cycles of failure is put on a P1/P2 work order, with zero unsafe RUL estimates. An autoencoder trained only on healthy data (no failure labels) raises alarms a median <strong>34 cycles</strong> before failure, earlier than the supervised detectors (27–29 cycles).</li>
+<li><strong>Root cause.</strong> Integrated Gradients attributes critical alerts mainly to <strong>Ps30 (HPC static pressure), corrected fan speed NRf, and the LPC/HPC temperatures</strong>. In 40 of 43 work orders the model points to the <strong>HPC / core</strong>, which matches the documented fault mode of FD001.</li>
+<li><strong>Robustness.</strong> Forward-filling lost packets keeps the error growth below 2.5 cycles even at 50 % packet loss; mean imputation nearly doubles the error. Training with injected noise cuts the RMSE increase at σ = 1 sensor-std from +4.9 to +1.9 cycles.</li>
+</ul>
+<h2>2. Pipeline and rolling-window strategy (Part A)</h2>
+<p><strong>Telemetry hygiene.</strong> Ten channels are removed because they are constant or quantised to ≤ 2 values (T2, P2, P15, epr, farB, Nf_dmd, PCNfR_dmd) or carry no RUL information (|r| &lt; 0.02: the three operating settings, since FD001 has a single operating condition). A relative-std rule was deliberately rejected: it would also drop Nf, NRf and T24, which vary by &lt; 0.1 % but correlate with RUL at |r| ≈ 0.62–0.68. This leaves <strong>14 sensors</strong>. The RUL target is piece-wise linear, capped at 125 cycles, because early-life wear is not observable in the sensors.</p>
+<p><strong>Causal features.</strong> All features use only past cycles of the same engine:</p>
+<ul>
+<li><em>Tabular models (RF, LightGBM):</em> raw value, trailing mean and std over 5/10/20 cycles, EWMA (span 10), and the rolling OLS slope over 10/20 cycles, giving 141 features. Rolling statistics also act as the noise filter.</li>
+<li><em>Sequence models and autoencoder:</em> z-scored 30 × 14 windows, one ending at every cycle (left-padded at the start of life).</li>
+</ul>
+<p>Because every feature is causal, a prediction at cycle <em>t</em> on a full trajectory is identical to one on a trajectory truncated at <em>t</em>. This lets validation engines be scored at random cut points, just as the test set is cut.</p>
+<p><strong>Leakage-free validation.</strong> Engines are ordered by unit id, used as a proxy for their order of entry into service. An expanding-window, <strong>engine-grouped rolling-origin CV</strong> trains on engines 1…<em>n</em> and validates on the next 15 unseen engines (4 folds, origins at 40/55/70/85). Each validation engine is scored at every cycle and at 5 random truncation points. Scalers and early-stopping sets come only from the training block; early stopping uses the most recent 15 % of training engines and never sees the validation fold.</p>
+<p><img src="figures/04_rolling_origin_folds.png" style="width:78%"></p>
+<p><strong>Why it matters.</strong> Running LightGBM under shuffled row-level 5-fold CV gives a cross-validated RMSE of <strong>8.1</strong>, against <strong>15.7</strong> under rolling-origin CV. The leaky protocol is about 2× too optimistic (PHM score 1.2 vs 4.6 per prediction) because neighbouring cycles of the same engine land on both sides of the split.</p>
+<p><strong>Operational metrics.</strong> We report RMSE together with the asymmetric PHM08 score, where <em>d</em> = predicted − true: <em>s</em> = e^(−d/13) − 1 if <em>d</em> &lt; 0 (early) and e^(d/10) − 1 if <em>d</em> ≥ 0 (late). A 20-cycle late prediction costs 6.4, while a 20-cycle early one costs 3.7.</p>
+<h2>3. Model comparison (Part B)</h2>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>CV RMSE (trunc.)</th>
+<th>CV score / pred.</th>
+<th>Test RMSE</th>
+<th>Test score</th>
+<th>Late share (test)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Random Forest (141 rolling feats)</td>
+<td>15.7 ± 5.9</td>
+<td>5.2</td>
+<td>16.1</td>
+<td>398</td>
+<td>57 %</td>
+</tr>
+<tr>
+<td>LightGBM (141 rolling feats)</td>
+<td>15.6 ± 5.1</td>
+<td>4.6</td>
+<td>15.3</td>
+<td><strong>353</strong></td>
+<td>55 %</td>
+</tr>
+<tr>
+<td>LSTM + additive attention</td>
+<td>16.4 ± 6.1</td>
+<td>10.7</td>
+<td>15.6</td>
+<td>507</td>
+<td>52 %</td>
+</tr>
+<tr>
+<td><strong>GRU</strong> (2 × 64)</td>
+<td><strong>13.6 ± 3.8</strong></td>
+<td><strong>4.2</strong></td>
+<td><strong>14.8</strong></td>
+<td>405</td>
+<td>64 %</td>
+</tr>
+<tr>
+<td>TCN (causal, dilations 1-2-4-8)</td>
+<td>15.9 ± 3.9</td>
+<td>5.8</td>
+<td>16.6</td>
+<td>496</td>
+<td>55 %</td>
+</tr>
+<tr>
+<td>LSTM-Attn, asymmetric loss (late × 3)</td>
+<td>–</td>
+<td>–</td>
+<td>15.7</td>
+<td>432</td>
+<td>46 %</td>
+</tr>
+</tbody>
+</table>
+<p class="cap">Test set = last observed cycle of each of the 100 test engines vs the uncapped true RUL (the stricter convention; capped-truth RMSE is about 1.2 lower).</p>
+
+<ul>
+<li><strong>The GRU wins on RMSE and the most stable CV</strong>, but it predicts late more often (64 %). That is why LightGBM, with an almost equal RMSE, scores best on the asymmetric metric. Choosing a model by RMSE alone would pick a less safe model.</li>
+<li><strong>The asymmetric loss shifts the error distribution toward early predictions</strong> (late share 52 % → 46 %) and lowers the score by 15 % without hurting RMSE. This is the cheapest available lever for fewer surprise failures.</li>
+<li>Fold 2 (engines 56–70) is the hardest fold for every model and explains most of the CV spread.</li>
+</ul>
+<p><strong>Supervised vs unsupervised early warning</strong> (binary label <em>RUL ≤ 30</em>, all 13 096 test cycles, alarm = 3 consecutive alerting cycles):</p>
+<table>
+<thead>
+<tr>
+<th>Detector</th>
+<th>ROC-AUC</th>
+<th>Precision</th>
+<th>Recall</th>
+<th>False alarms on healthy cycles</th>
+<th>Engines warned</th>
+<th>Median lead</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LightGBM classifier (supervised)</td>
+<td>0.997</td>
+<td>0.86</td>
+<td>0.77</td>
+<td>0.0 %</td>
+<td>20/25</td>
+<td>27 cycles</td>
+</tr>
+<tr>
+<td>LSTM RUL ≤ 30 (supervised)</td>
+<td>0.996</td>
+<td>0.78</td>
+<td>0.83</td>
+<td>0.0 %</td>
+<td>22/25</td>
+<td>29 cycles</td>
+</tr>
+<tr>
+<td>Autoencoder, healthy-only (unsupervised)</td>
+<td>0.984</td>
+<td>0.54</td>
+<td>0.79</td>
+<td>0.0 %</td>
+<td>21/25</td>
+<td><strong>34 cycles</strong></td>
+</tr>
+<tr>
+<td>Isolation Forest (unsupervised)</td>
+<td>0.973</td>
+<td>0.50</td>
+<td>0.26</td>
+<td>1.1 %</td>
+<td>11/25</td>
+<td>19 cycles</td>
+</tr>
+</tbody>
+</table>
+<p>The autoencoder never sees a failure label, yet it gives the longest warning lead. Its cost is precision: it flags deviation from healthy, not the 30-cycle horizon. The supervised models are the right trigger for work orders; the autoencoder is a useful label-free early-warning channel.</p>
+<h2>4. Latent-space diagnostics and fault-mode discovery (Part B)</h2>
+<p><img src="figures/08_latent_space.png"></p>
+<p>The UMAP and t-SNE maps of the 128-d LSTM latent space (left and centre) show <strong>degradation as an ordered trajectory, not as separate clusters</strong>. Healthy windows form a large manifold, and degraded windows leave it along a single arm ending in the critical states (k-NN health-stage accuracy in 2-D: 0.72, against a 0.60 majority baseline; silhouette ≈ 0, as expected for a continuum). The autoencoder bottleneck (right) is less ordered (0.62), because it was trained only on healthy data. Individual engines still drift from the healthy core to its edge.</p>
+<p><img src="figures/09_fault_mode_clusters.png"></p>
+<p><strong>Distinct failure modes do form distinct clusters.</strong> On FD003 (two undocumented fault modes), clustering each engine's end-of-life autoencoder embedding gives two well-separated groups (silhouette <strong>0.63</strong>, against 0.43 for the single-mode FD001 control; 44/56 engines). The signatures can be read physically:</p>
+<ul>
+<li><strong>Cluster 1</strong> shows P30, phi, W31 and W32 <em>falling</em>, the same signature as FD001, so it is <strong>HPC degradation</strong>.</li>
+<li><strong>Cluster 0</strong> shows fan speeds, epr, P30 and phi all <em>rising</em>, consistent with <strong>fan degradation</strong>.</li>
+</ul>
+<p>k = 3 scores slightly higher (0.66), so the two-mode split is supported by the signatures rather than by silhouette alone. This gives multi-class fault-mode labels without any supervision.</p>
+<h2>5. Sensor-corruption stress test (Part B)</h2>
+<p><img src="figures/10_stress_test.png"></p>
+<p>Corruption is injected into the raw test telemetry, so the whole pipeline is exercised; each point is the mean of 3 seeds.</p>
+<ul>
+<li><strong>Gaussian noise.</strong> LightGBM is the most fragile model at moderate noise (+17 % RMSE at σ = 0.25 vs +3 % for the GRU). At σ = 1 sensor-std, the GRU degrades most (+61 %), then LightGBM (+49 %) and the plain LSTM (+32 %). The <strong>noise-augmented LSTM degrades most gracefully (+12 %)</strong>, at a clean-data cost of 0.7 cycles.</li>
+<li><strong>Packet loss.</strong> With causal forward-fill, every model stays within +2.5 cycles even at 50 % loss. Naive mean imputation pushes the GRU to 28.6 (+93 %). The imputation strategy matters more than the model.</li>
+<li><strong>Dead sensor.</strong> No single stuck channel costs more than 2.8 cycles: the sensor suite is redundant. The LSTM depends most on NRf, Nc and T24; LightGBM depends most on T50 and NRc.</li>
+</ul>
+<h2>6. Interpretation, root cause and trajectory (Part C)</h2>
+<p><strong>Integrated Gradients</strong> (64 steps) is computed on the LSTM-Attn model. Its baseline is a <em>healthy reference window</em> (the mean of all training windows with RUL &gt; 125, predicted RUL 117), so each attribution reads as "cycles of RUL this sensor removed relative to a healthy engine". The completeness check holds: the attributions add up to the predicted drop with a median error of 0.004 cycles.</p>
+<p><img src="figures/11_attribution.png"></p>
+<p>Across the 25 critical alerts, <strong>Ps30 (19 %), NRf (15 %) and T24 (15 %)</strong> drive the alerts, followed by bleed enthalpy, core speed Nc and T50. TreeSHAP on LightGBM agrees only moderately (Spearman ρ = 0.39) and puts more weight on T50 and BPR. The two models use correlated sensors interchangeably, which is why the playbook aggregates sensors into engine modules. The <strong>attention weights</strong> show that for critical engines the LSTM looks back to the <em>oldest</em> cycles of its window, which is the reference against which drift is measured; for healthy engines attention is almost uniform.</p>
+<p><img src="figures/12_engine_trajectory.png" style="width:88%"></p>
+<p><strong>Test engine 49</strong> (303 observed cycles, failure at cycle 324):</p>
+<ul>
+<li>The prediction tracks the healthy plateau and leaves it when degradation starts. <strong>Early degradation is detected at cycle 210 (true RUL 114)</strong>, when the prediction stays below 100 for 5 cycles. That is 85 cycles of lead time to plan the visit.</li>
+<li>The maintenance alert (prediction ≤ 30) fires at <strong>cycle 295, with a true RUL of 29</strong>. The autoencoder confirms the anomaly at cycle 299.</li>
+<li>The final prediction is 14.6 cycles against a true 21: early, and therefore safe.</li>
+<li>The IG stack (bottom panel) shows Ps30, NRf and T24 building up from about cycle 250, which identifies the HPC as the module to inspect.</li>
+</ul>
+<h2>7. Maintenance playbook for operations management</h2>
+<p><strong>How a work order is generated.</strong> Conservative RUL = predicted RUL − <strong>25 cycles</strong>. This safety margin is the 90th percentile of late error in cross-validation for engines near end of life. The IG sensor shares are then summed per engine module, and the module with the largest share is the one to inspect.</p>
+<table>
+<thead>
+<tr>
+<th>Priority (conservative RUL)</th>
+<th>Action</th>
+<th>Engines</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>P1</strong> ≤ 10 cycles</td>
+<td>Ground at next stop. Inspect the top module before the next dispatch.</td>
+<td>28</td>
+</tr>
+<tr>
+<td><strong>P2</strong> 11–30 cycles</td>
+<td>Schedule inspection within 10 cycles. Pre-position parts and crew.</td>
+<td>7</td>
+</tr>
+<tr>
+<td><strong>P3</strong> 31–60 cycles</td>
+<td>Watch-list. Double the sampling rate of the top sensors and pre-order parts.</td>
+<td>8</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Dominant sensor pattern</th>
+<th>Module</th>
+<th>Field action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ps30 ↑, T24/T30 ↑, Nc/NRc ↑, P30 ↓, W31/W32 ↓</td>
+<td><strong>HPC / core</strong> (40 of 43 orders)</td>
+<td>Borescope the HPC stages for blade-tip erosion, fouling and seal wear; compressor wash; check the VSV schedule and bleed valves.</td>
+</tr>
+<tr>
+<td>NRf/Nf ↑, BPR ↑ dominant</td>
+<td>Fan (2)</td>
+<td>Inspect fan blades for FOD, erosion and imbalance; verify the fan-speed pick-ups.</td>
+</tr>
+<tr>
+<td>T24 dominant</td>
+<td>LPC (1)</td>
+<td>Borescope the LPC/booster; check T24 calibration.</td>
+</tr>
+<tr>
+<td>T50 ↑, W32 ↓</td>
+<td>LPT</td>
+<td>Trend the EGT margin; borescope the LPT; verify the T50 harness.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Outcome on the 100 test engines.</strong></p>
+<ul>
+<li>All 25 engines that really fail within 30 cycles are on P1/P2, and no engine fails before its conservative RUL.</li>
+<li>The price is 7 early P1/P2 inspections of engines with more than 45 cycles left. This trade-off follows the cost asymmetry: an unplanned failure is far more expensive than an early borescope.</li>
+</ul>
+<p><strong>Recommendations.</strong></p>
+<ol>
+<li>Deploy the GRU or LightGBM for RUL and the healthy-only autoencoder as an independent early-warning channel.</li>
+<li>Train with the asymmetric loss and noise augmentation.</li>
+<li>Forward-fill lost packets at the edge gateway; never fill them with fleet means.</li>
+<li>Review the 25-cycle margin quarterly as more run-to-failure data arrives.</li>
+<li>For fleets with several fault modes (FD003-like), use the cluster signature to choose between HPC and fan inspection kits before the engine reaches the hangar.</li>
+</ol></body></html>
